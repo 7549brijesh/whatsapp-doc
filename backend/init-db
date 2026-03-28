@@ -1,0 +1,256 @@
+-- =====================================================
+-- WhatsApp Document Sender - Complete Database Schema
+-- =====================================================
+
+-- Step 1: Create Database
+CREATE DATABASE IF NOT EXISTS whatsapp_sender
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+-- Use the database
+USE whatsapp_sender;
+
+-- =====================================================
+-- Step 2: Create Tables
+-- =====================================================
+
+-- Table 1: Users Table
+-- Stores registered user accounts
+DROP TABLE IF EXISTS users;
+CREATE TABLE users (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL COMMENT 'User full name',
+  email VARCHAR(255) UNIQUE NOT NULL COMMENT 'User email (unique)',
+  password VARCHAR(255) NOT NULL COMMENT 'Hashed password',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'Account creation time',
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Last update time',
+  INDEX idx_email (email) COMMENT 'Index for faster email lookups'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Stores user accounts';
+
+-- Table 2: Contacts Table
+-- Stores WhatsApp contacts for each user
+DROP TABLE IF EXISTS contacts;
+CREATE TABLE contacts (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL COMMENT 'Contact name',
+  whatsapp VARCHAR(20) NOT NULL COMMENT 'WhatsApp number with country code',
+  user_id INT NOT NULL COMMENT 'Owner user ID',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'Contact creation time',
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Last update time',
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE COMMENT 'Delete contacts when user is deleted',
+  INDEX idx_user_id (user_id) COMMENT 'Index for faster user contact lookups'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Stores user contacts';
+
+-- Table 3: OTP Codes Table
+-- Stores one-time passwords for password reset
+DROP TABLE IF EXISTS otp_codes;
+CREATE TABLE otp_codes (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  email VARCHAR(255) NOT NULL COMMENT 'Email for which OTP is generated',
+  otp VARCHAR(6) NOT NULL COMMENT '6-digit OTP code',
+  expires_at TIMESTAMP NOT NULL COMMENT 'OTP expiration time (10 minutes)',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'OTP generation time',
+  INDEX idx_email (email) COMMENT 'Index for faster email lookups',
+  INDEX idx_expires (expires_at) COMMENT 'Index for checking expired OTPs'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Stores OTP codes for password reset';
+
+-- Table 4: Document Logs Table
+-- Stores history of sent documents
+DROP TABLE IF EXISTS document_logs;
+CREATE TABLE document_logs (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id INT NOT NULL COMMENT 'User who sent the document',
+  contact_id INT NOT NULL COMMENT 'Contact who received the document',
+  file_name VARCHAR(255) NOT NULL COMMENT 'Original file name',
+  file_path VARCHAR(500) NOT NULL COMMENT 'Server file path',
+  status ENUM('sent', 'failed', 'pending') DEFAULT 'sent' COMMENT 'Sending status',
+  sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'Time when document was sent',
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE COMMENT 'Delete logs when user is deleted',
+  FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE COMMENT 'Delete logs when contact is deleted',
+  INDEX idx_user_id (user_id) COMMENT 'Index for faster user log lookups',
+  INDEX idx_sent_at (sent_at) COMMENT 'Index for sorting by date'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Stores document sending history';
+
+-- Table 5: WhatsApp Groups Table
+-- Stores WhatsApp groups created by users
+DROP TABLE IF EXISTS whatsapp_groups;
+CREATE TABLE whatsapp_groups (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL COMMENT 'Group name',
+  description TEXT COMMENT 'Group description',
+  user_id INT NOT NULL COMMENT 'Owner user ID',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'Group creation time',
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Last update time',
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE COMMENT 'Delete groups when user is deleted',
+  INDEX idx_user_id (user_id) COMMENT 'Index for faster user group lookups'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Stores WhatsApp groups';
+
+-- Table 6: Group Members Table
+-- Stores members (contacts) in each group
+DROP TABLE IF EXISTS group_members;
+CREATE TABLE group_members (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  group_id INT NOT NULL COMMENT 'Group ID',
+  contact_id INT NOT NULL COMMENT 'Contact ID',
+  added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT 'When member was added to group',
+  FOREIGN KEY (group_id) REFERENCES whatsapp_groups(id) ON DELETE CASCADE COMMENT 'Delete members when group is deleted',
+  FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE COMMENT 'Delete membership when contact is deleted',
+  UNIQUE KEY unique_member (group_id, contact_id) COMMENT 'Prevent duplicate members in same group',
+  INDEX idx_group_id (group_id) COMMENT 'Index for faster group member lookups',
+  INDEX idx_contact_id (contact_id) COMMENT 'Index for faster contact group lookups'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Stores group members';
+
+-- =====================================================
+-- Step 3: Insert Sample Data (Optional)
+-- =====================================================
+
+-- Insert sample user
+-- Password is 'password123' (hashed with bcrypt)
+INSERT INTO users (name, email, password) VALUES
+('Test User', 'test@example.com', '$2a$10$YourHashedPasswordHere'),
+('Rahul Sharma', 'rahul@example.com', '$2a$10$YourHashedPasswordHere'),
+('Priya Singh', 'priya@example.com', '$2a$10$YourHashedPasswordHere');
+
+-- Insert sample contacts for user ID 1
+INSERT INTO contacts (name, whatsapp, user_id) VALUES
+('Rajesh Kumar', '+91 98765 43210', 1),
+('Priya Sharma', '+91 98765 43211', 1),
+('Amit Patel', '+91 98765 43212', 1),
+('Sneha Reddy', '+91 98765 43213', 1),
+('Vikram Singh', '+91 98765 43214', 1);
+
+-- Insert sample contacts for user ID 2
+INSERT INTO contacts (name, whatsapp, user_id) VALUES
+('Anita Desai', '+91 98765 43215', 2),
+('Suresh Gupta', '+91 98765 43216', 2);
+
+-- Insert sample groups
+INSERT INTO whatsapp_groups (name, description, user_id) VALUES
+('Family Group', 'Family members group', 1),
+('Work Team', 'Office colleagues', 1),
+('Friends Circle', 'Close friends', 1);
+
+-- Insert sample group members (add first 3 contacts to Family Group)
+INSERT INTO group_members (group_id, contact_id) VALUES
+(1, 1), -- Rajesh Kumar to Family Group
+(1, 2), -- Priya Sharma to Family Group
+(1, 3), -- Amit Patel to Family Group
+(2, 4), -- Sneha Reddy to Work Team
+(2, 5); -- Vikram Singh to Work Team
+
+-- =====================================================
+-- Step 4: Verify Database Setup
+-- =====================================================
+
+-- Show all tables
+SHOW TABLES;
+
+-- Show users table structure
+DESCRIBE users;
+
+-- Show contacts table structure
+DESCRIBE contacts;
+
+-- Show otp_codes table structure
+DESCRIBE otp_codes;
+
+-- Show document_logs table structure
+DESCRIBE document_logs;
+
+-- Show whatsapp_groups table structure
+DESCRIBE whatsapp_groups;
+
+-- Show group_members table structure
+DESCRIBE group_members;
+
+-- Count records
+SELECT 'Users' as table_name, COUNT(*) as count FROM users
+UNION ALL
+SELECT 'Contacts', COUNT(*) FROM contacts
+UNION ALL
+SELECT 'Groups', COUNT(*) FROM whatsapp_groups
+UNION ALL
+SELECT 'Group Members', COUNT(*) FROM group_members
+UNION ALL
+SELECT 'OTP Codes', COUNT(*) FROM otp_codes
+UNION ALL
+SELECT 'Document Logs', COUNT(*) FROM document_logs;
+
+-- =====================================================
+-- Useful Queries for Testing
+-- =====================================================
+
+-- View all users
+SELECT id, name, email, created_at FROM users;
+
+-- View all contacts with user info
+SELECT
+  c.id,
+  c.name as contact_name,
+  c.whatsapp,
+  u.name as user_name,
+  u.email as user_email
+FROM contacts c
+JOIN users u ON c.user_id = u.id
+ORDER BY c.created_at DESC;
+
+-- View document sending history
+SELECT
+  dl.id,
+  u.name as sender,
+  c.name as recipient,
+  c.whatsapp,
+  dl.file_name,
+  dl.status,
+  dl.sent_at
+FROM document_logs dl
+JOIN users u ON dl.user_id = u.id
+JOIN contacts c ON dl.contact_id = c.id
+ORDER BY dl.sent_at DESC;
+
+-- Check active OTPs
+SELECT * FROM otp_codes
+WHERE expires_at > NOW()
+ORDER BY created_at DESC;
+
+-- View all groups with member count
+SELECT
+  g.id,
+  g.name,
+  g.description,
+  u.name as owner,
+  COUNT(gm.contact_id) as member_count,
+  g.created_at
+FROM whatsapp_groups g
+LEFT JOIN group_members gm ON g.id = gm.group_id
+JOIN users u ON g.user_id = u.id
+GROUP BY g.id
+ORDER BY g.created_at DESC;
+
+-- View group members with details
+SELECT
+  g.name as group_name,
+  c.name as member_name,
+  c.whatsapp,
+  gm.added_at
+FROM group_members gm
+JOIN whatsapp_groups g ON gm.group_id = g.id
+JOIN contacts c ON gm.contact_id = c.id
+ORDER BY g.name, c.name;
+
+-- =====================================================
+-- Backup Commands (Optional)
+-- =====================================================
+
+-- To backup database:
+-- mysqldump -u root -p whatsapp_sender > backup.sql
+
+-- To restore database:
+-- mysql -u root -p whatsapp_sender < backup.sql
+
+-- =====================================================
+-- Drop Database (CAREFUL! This deletes everything)
+-- =====================================================
+
+-- Uncomment below line only if you want to completely remove database
+-- DROP DATABASE IF EXISTS whatsapp_sender;
